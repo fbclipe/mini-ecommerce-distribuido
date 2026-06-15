@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Status - Mini E-commerce</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #222; }
+    h1 { font-size: 20px; }
+    table { border-collapse: collapse; width: 100%; max-width: 720px; margin-top: 16px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f4f4f4; }
+    .ok { color: green; font-weight: bold; }
+    .fail { color: #b00020; font-weight: bold; }
+    .info { margin-top: 12px; color: #555; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Status dos servicos</h1>
+  <p class="info" id="meta"></p>
+  <table>
+    <thead>
+      <tr>
+        <th>Servico</th>
+        <th>Status</th>
+        <th>Detalhe</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="info" id="updated"></p>
+
+  <script>
+    function label(ok) {
+      return ok ? '<span class="ok">online</span>' : '<span class="fail">offline</span>';
+    }
+
+    async function refresh() {
+      const res = await fetch('/status');
+      const data = await res.json();
+
+      document.getElementById('meta').textContent =
+        `TLS: ${data.tls ? 'sim' : 'nao'} | heartbeat: ${data.heartbeatIntervalMs}ms`;
+
+      const rows = [
+        ['Usuarios', label(data.users.healthy), data.users.url + ' (falhas: ' + data.users.failures + ')'],
+        ['Pedidos', label(data.orders.healthy), data.orders.url + ' (falhas: ' + data.orders.failures + ')'],
+      ];
+
+      data.products.replicas.forEach((r) => {
+        rows.push(['Produtos - ' + r.id, label(r.healthy), r.url + ' (falhas: ' + r.failures + ')']);
+      });
+
+      document.getElementById('rows').innerHTML = rows.map((r) =>
+        '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'
+      ).join('');
+
+      document.getElementById('updated').textContent =
+        'Atualizado em ' + new Date(data.timestamp).toLocaleString('pt-BR');
+    }
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+services:
+  users:
+    build:
+      context: .
+      dockerfile: users/Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - USE_TLS=true
+      - TLS_CERT_DIR=/app/certs
+      - JWT_SECRET=super-secret-jwt-key
+      - ADMIN_EMAIL=admin@loja.com
+      - ADMIN_PASSWORD=admin123
+    volumes:
+      - users-data:/app/users/data
+      - ./certs:/app/certs:ro
+
+  products-primary:
+    build:
+      context: .
+      dockerfile: products/Dockerfile
+    ports:
+      - "5002:5002"
+    environment:
+      - PORT=5002
+      - USE_TLS=true
+      - TLS_CERT_DIR=/app/certs
+      - JWT_SECRET=super-secret-jwt-key
+      - DATA_FILE=/app/products/data/products-primary.json
+      - PEER_URL=https://products-replica:5012
+      - REPLICA_ID=primary
+    volumes:
+      - products-primary-data:/app/products/data
+      - ./certs:/app/certs:ro
+    depends_on:
+      - products-replica
+
+  products-replica:
+    build:
+      context: .
+      dockerfile: products/Dockerfile
+    ports:
+      - "5012:5012"
+    environment:
+      - PORT=5012
+      - USE_TLS=true
+      - TLS_CERT_DIR=/app/certs
+      - JWT_SECRET=super-secret-jwt-key
+      - DATA_FILE=/app/products/data/products-replica.json
+      - PEER_URL=https://products-primary:5002
+      - REPLICA_ID=replica
+    volumes:
+      - products-replica-data:/app/products/data
+      - ./certs:/app/certs:ro
+
+  orders:
+    build:
+      context: .
+      dockerfile: orders/Dockerfile
+    ports:
+      - "5003:5003"
+    environment:
+      - PORT=5003
+      - USE_TLS=true
+      - TLS_CERT_DIR=/app/certs
+      - JWT_SECRET=super-secret-jwt-key
+      - USERS_URL=https://users:5001
+      - PRODUCTS_URL=https://products-primary:5002
+    volumes:
+      - orders-data:/app/orders/data
+      - ./certs:/app/certs:ro
+    depends_on:
+      - users
+      - products-primary
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - USE_TLS=true
+      - USERS_URL=https://users:5001
+      - PRODUCTS_PRIMARY_URL=https://products-primary:5002
+      - PRODUCTS_REPLICA_URL=https://products-replica:5012
+      - ORDERS_URL=https://orders:5003
+      - HEARTBEAT_INTERVAL_MS=5000
+      - MAX_FAILURES=2
+    depends_on:
+      - users
+      - products-primary
+      - products-replica
+      - orders
+
+volumes:
+  users-data:
+  products-primary-data:
+  products-replica-data:
+  orders-data:

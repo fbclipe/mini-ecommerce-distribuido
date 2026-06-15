@@ -1,0 +1,12 @@
+{
+  "name": "mini-ecommerce",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install --prefix shared && npm install --prefix gateway && npm install --prefix users && npm install --prefix products && npm install --prefix orders",
+    "generate:certs": "node scripts/generate-certs.js"
+  },
+  "devDependencies": {
+    "selfsigned": "^5.5.0"
+  }
+}
